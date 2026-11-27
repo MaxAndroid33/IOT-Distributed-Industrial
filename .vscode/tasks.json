@@ -1,0 +1,87 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "validate-migrations",
+			"type": "shell",
+			"command": "pwsh",
+			"args": [
+				"-NoProfile",
+				"-File",
+				"${workspaceFolder}/infrastructure/validate-migrations.ps1"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "frontend-unit",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"--dir",
+				"frontend",
+				"test"
+			],
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "frontend-lint",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"--dir",
+				"frontend",
+				"lint"
+			],
+			"problemMatcher": [
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "frontend-build",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"--dir",
+				"frontend",
+				"build"
+			],
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "frontend-e2e",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"--dir",
+				"frontend",
+				"test:e2e"
+			],
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "install-playwright-chromium",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"--dir",
+				"frontend",
+				"exec",
+				"playwright",
+				"install",
+				"chromium"
+			],
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

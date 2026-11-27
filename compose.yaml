@@ -44,7 +44,7 @@ services:
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/ready"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8080/ready"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -66,7 +66,7 @@ services:
     ports:
       - "8081:8081"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/ready"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8081/ready"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -88,7 +88,7 @@ services:
     ports:
       - "8082:8082"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8082/ready"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8082/ready"]
       interval: 5s
       timeout: 5s
       retries: 20

@@ -10,7 +10,7 @@ Build and maintain a distributed industrial IoT platform with Central, Edge/Site
 - NATS, JetStream, NATS WebSockets
 - PostgreSQL and SQLx
 - TimescaleDB only after benchmark evidence and ADR approval
-- Next.js, TypeScript, Zustand, TanStack Query
+- Next.js, TypeScript, Zustand, TanStack Query, shadcn/ui
 - Docker Compose and Ansible
 - NGINX or HAProxy
 - Prometheus, Grafana, Loki, OpenTelemetry
@@ -51,6 +51,15 @@ Do not introduce Redis, MongoDB, Axum, Tauri, or a microservice for every module
 - Local revocation is effective only after received synchronization.
 - API authorization must be resource-level, not only role-level.
 - Never log secrets, private keys, credentials, or authorization tokens.
+
+## Architecture and testing standards
+
+- Frontend routes use Next.js App Router patterns; server components are the default and client components isolate browser state.
+- shadcn/ui primitives and Tailwind define the shared UI system; reusable feature components live below routes by ownership boundary.
+- Rust uses domain/application/infrastructure boundaries, typed errors, small functions, explicit dependency boundaries, bounded workers, and cancellation-safe async code.
+- Actix handlers are thin; domain decisions do not belong in HTTP adapters.
+- Unit tests are mandatory for each implementation task. Integration, authorization, failure, race, NATS, SQLx, browser, and load tests apply by changed surface.
+- shadcn/ui changes require accessibility and responsive browser checks.
 
 ## Change requirements
 

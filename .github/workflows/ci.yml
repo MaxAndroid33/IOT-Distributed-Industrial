@@ -20,6 +20,50 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
+  migrations:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: central
+            database: industrial_iot_central_ci
+            source: central-server/migrations
+          - role: edge
+            database: industrial_iot_edge_ci
+            source: edge-server/migrations
+          - role: device
+            database: industrial_iot_device_ci
+            source: device-server/migrations
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: industrial_iot
+          POSTGRES_USER: industrial
+          POSTGRES_PASSWORD: industrial-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U industrial -d industrial_iot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://industrial:industrial-ci-only@127.0.0.1:5432/${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli@0.8.6
+      - name: Create ${{ matrix.role }} validation database
+        run: sqlx database create
+      - name: Apply ${{ matrix.role }} migrations
+        run: sqlx migrate run --source ${{ matrix.source }}
+      - name: Inspect ${{ matrix.role }} migrations
+        run: sqlx migrate info --source ${{ matrix.source }}
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -37,11 +81,43 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:shadcn
       - run: pnpm run lint
+      - run: pnpm run test
       - run: pnpm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.1
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
 
   compose:
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: industrial-ci-only
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up --detach --wait postgres nats central edge device
+      - run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/ready
+          curl --fail --silent --show-error http://127.0.0.1:8081/ready
+          curl --fail --silent --show-error http://127.0.0.1:8082/ready
+      - if: always()
+        run: docker compose down --volumes --remove-orphans

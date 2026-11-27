@@ -33,7 +33,7 @@ and permissions allow, but device ownership does not silently move.
 -   NATS, JetStream and NATS WebSockets for browser real-time messaging
 -   PostgreSQL and SQLx
 -   TimescaleDB for time-series workloads when validated by benchmarks
--   Next.js, TypeScript, Zustand and TanStack Query
+-   Next.js, TypeScript, Zustand, TanStack Query and shadcn/ui
 -   Docker Compose and Ansible
 -   NGINX or HAProxy for reverse proxying
 -   Prometheus, Grafana, Loki and OpenTelemetry
@@ -41,6 +41,31 @@ and permissions allow, but device ownership does not silently move.
 
 Do not introduce Redis, MongoDB, Axum, Tauri, or a microservice for
 every module without an approved Architecture Decision Record (ADR).
+
+### Frontend architecture and design standards
+
+- Use shadcn/ui primitives and Tailwind for the application design system.
+- Use App Router server components by default; isolate client state and
+  browser APIs in explicitly marked client components.
+- Separate route UI, feature modules, server API adapters, Zustand stores,
+  TanStack Query hooks, and reusable shadcn/ui components.
+- Preserve loading, empty, error, stale, reconnecting, and offline states.
+- Keep actual physical state separate from desired state and command status.
+- Browser credentials must remain short-lived and subject-scoped.
+- Follow Next.js, shadcn/ui, and Tailwind accessibility and responsive patterns.
+
+### Rust architecture and clean-code standards
+
+- Organize Rust code by server role and bounded modules: domain, application,
+  infrastructure, shared contracts, and tests.
+- Prefer small pure functions, explicit result types, typed errors, dependency
+  injection, and cancellation-safe Tokio workers.
+- Keep Actix handlers thin; domain and command decisions belong in application
+  services and domain types, not HTTP or hardware adapters.
+- Preserve at-least-once delivery, idempotency, bounded queues, and physical
+  feedback reconciliation.
+- Every implementation task requires focused unit tests and relevant integration,
+  authorization, failure, and race tests.
 
 ### Initial scale targets
 

@@ -1,12 +1,27 @@
 # Industrial IoT Distributed Platform
 
-## Build
+## Local CI-equivalent checks
 
 ```powershell
 cargo fmt --all -- --check
-cargo check --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+
+docker compose config --quiet
+sqlx migrate run --source migrations
+sqlx migrate info --source migrations
+
+cd frontend
+pnpm install --frozen-lockfile
+pnpm run check:shadcn
+pnpm run lint
+pnpm run test
+pnpm run build
+pnpm exec playwright install chromium
+pnpm run test:e2e
 ```
+
+Run the SQLx commands against a disposable local PostgreSQL database. Do not reuse production credentials or the CI password outside an isolated environment.
 
 ## Dashboard
 
@@ -22,6 +37,7 @@ The Compose stack is for local development only. It uses documented, non-product
 
 ```powershell
 Copy-Item .env.example .env
+docker compose config --quiet
 docker compose up --build --wait
 ```
 
