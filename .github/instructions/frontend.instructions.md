@@ -1,0 +1,11 @@
+---
+applyTo: "frontend/**/*.{ts,tsx,js,jsx,css}"
+description: "Next.js dashboard implementation rules"
+---
+
+- Keep actual state separate from desired state and command status.
+- Never embed unrestricted NATS credentials.
+- Handle reconnect, stale, loading, offline, and authorization states.
+- Use pnpm for dependency installation and package scripts.
+- Maintain `pnpm-lock.yaml` and avoid committing `package-lock.json`.
+- Run `pnpm lint`, `pnpm build`, and relevant tests.

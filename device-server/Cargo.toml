@@ -1,0 +1,13 @@
+[package]
+name = "device_server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+actix-web.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+shared_types = { path = "../shared-types" }

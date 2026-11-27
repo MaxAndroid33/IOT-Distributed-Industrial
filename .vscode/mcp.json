@@ -1,0 +1,31 @@
+{
+  "inputs": [
+    {
+      "id": "github_token",
+      "type": "promptString",
+      "description": "GitHub personal access token for MCP issue and pull-request operations",
+      "password": true
+    },
+    {
+      "id": "postgres_url",
+      "type": "promptString",
+      "description": "PostgreSQL connection URL for MCP read-only database inspection",
+      "password": true
+    }
+  ],
+  "servers": {
+    "github": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${input:github_token}"
+      }
+    },
+    "postgresql": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-postgres", "${input:postgres_url}"]
+    }
+  }
+}

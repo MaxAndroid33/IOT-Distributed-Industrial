@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+:root {
+  --background: #090d12;
+  --surface: #111820;
+  --surface-raised: #171f29;
+  --border: #263240;
+  --text: #edf3f7;
+  --muted: #93a2b1;
+  --cyan: #68d4d8;
+  --green: #70d5a8;
+  --amber: #e5b96d;
+  --red: #eb7c80;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--background); }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    radial-gradient(circle at 85% -10%, rgba(104, 212, 216, 0.08), transparent 26rem),
+    var(--background);
+  color: var(--text);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+button, code { font: inherit; }
+
+.dashboard-shell {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 28px 0 48px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 72px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar > div:first-child { display: flex; align-items: center; gap: 14px; }
+.brand-mark {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgba(104, 212, 216, 0.45);
+  border-radius: 12px;
+  background: rgba(104, 212, 216, 0.08);
+  color: var(--cyan);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.brand-kicker, .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.topbar h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1; letter-spacing: -0.03em; }
+
+.sync-panel { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+.live-indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(112, 213, 168, 0.6); }
+.live-indicator.offline { background: var(--red); box-shadow: 0 0 12px rgba(235, 124, 128, 0.5); }
+.sync-divider { width: 1px; height: 18px; background: var(--border); }
+
+.summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 12px; }
+.summary-card { min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: rgba(17, 24, 32, 0.82); }
+.summary-card span { color: var(--muted); font-size: 12px; }
+.summary-card strong { font-size: 21px; letter-spacing: -0.02em; }
+.contract-summary strong { color: var(--cyan); }
+
+.server-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.server-card { min-height: 286px; display: flex; flex-direction: column; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.card-heading, .contract-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-heading h2, .contract-heading h2 { margin: 0; font-size: 20px; }
+.status-badge, .contract-status { display: inline-flex; align-items: center; gap: 7px; flex: none; border-radius: 999px; padding: 7px 9px; border: 1px solid var(--border); color: var(--muted); background: var(--surface-raised); font-size: 11px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.status-ready { color: var(--green); border-color: rgba(112, 213, 168, 0.22); }
+.status-ready .status-dot { background: var(--green); box-shadow: 0 0 8px rgba(112, 213, 168, 0.6); }
+.status-error { color: var(--red); border-color: rgba(235, 124, 128, 0.22); }
+.status-error .status-dot { background: var(--red); }
+
+.metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 24px 0 18px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.metrics div { display: flex; flex-direction: column; gap: 7px; }
+.metrics div + div { padding-left: 16px; border-left: 1px solid var(--border); }
+.metrics dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.metrics dd { margin: 0; font-size: 15px; font-weight: 700; }
+.endpoint-row { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.endpoint-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.endpoint-row code { overflow: hidden; padding: 9px 10px; border-radius: 8px; background: #0b1016; color: #b7c5d1; font-family: var(--font-geist-mono), monospace; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.retry-button { margin-top: auto; align-self: flex-start; border: 1px solid rgba(235, 124, 128, 0.28); border-radius: 8px; padding: 9px 11px; background: transparent; color: #f0a2a5; cursor: pointer; font-size: 12px; }
+.retry-button:hover { background: rgba(235, 124, 128, 0.08); }
+.retry-button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.contract-card { margin-top: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.contract-status { color: var(--cyan); }
+.contract-status .status-dot { background: var(--cyan); box-shadow: 0 0 8px rgba(104, 212, 216, 0.5); }
+.contract-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.contract-fields code { overflow: hidden; border: 1px solid rgba(38, 50, 64, 0.8); border-radius: 8px; padding: 10px; background: #0b1016; color: #bdcbd6; font-family: var(--font-geist-mono), monospace; font-size: 11px; text-overflow: ellipsis; }
+
+@media (max-width: 900px) {
+  .server-grid { grid-template-columns: 1fr; }
+  .server-card { min-height: 0; }
+  .retry-button { margin-top: 16px; }
+  .contract-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .dashboard-shell { width: min(100% - 28px, 1180px); padding-top: 18px; }
+  .topbar { align-items: flex-start; }
+  .sync-panel { flex-direction: column; align-items: flex-end; gap: 5px; }
+  .sync-divider { display: none; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .summary-card { min-height: 82px; }
+  .contract-heading { align-items: center; }
+}
