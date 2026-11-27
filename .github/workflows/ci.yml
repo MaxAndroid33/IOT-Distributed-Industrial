@@ -116,11 +116,21 @@ jobs:
       - run: docker compose --profile reliability --profile observability config --quiet
       - run: docker run --rm -v "$PWD:/work" -w /work grafana/k6:1.0.0 inspect infrastructure/k6/telemetry-throughput.js
       - run: docker run --rm -v "$PWD:/work" -w /work grafana/k6:1.0.0 inspect infrastructure/k6/dashboard-100-users.js
-      - run: docker compose build
-      - run: docker compose up --detach --wait postgres nats central edge device
-      - run: |
-          curl --fail --silent --show-error http://127.0.0.1:8080/ready
-          curl --fail --silent --show-error http://127.0.0.1:8081/ready
-          curl --fail --silent --show-error http://127.0.0.1:8082/ready
+      - name: Build application images
+        run: docker compose build central edge device
+      - name: Start local stack
+        run: docker compose up --detach --wait postgres nats central edge device
+      - name: Check health and readiness
+        run: |
+          for url in \
+            http://127.0.0.1:8080 \
+            http://127.0.0.1:8081 \
+            http://127.0.0.1:8082; do
+            curl --fail --silent --show-error "$url/health"
+            curl --fail --silent --show-error "$url/ready"
+          done
+      - name: Print container status
+        if: always()
+        run: docker compose ps
       - if: always()
         run: docker compose down --volumes --remove-orphans

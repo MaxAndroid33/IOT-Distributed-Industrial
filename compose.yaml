@@ -69,6 +69,7 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8080
+      RUST_LOG: ${RUST_LOG_CENTRAL:-info}
     ports:
       - "8080:8080"
     healthcheck:
@@ -91,6 +92,7 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8081
+      RUST_LOG: ${RUST_LOG_EDGE:-info}
     ports:
       - "8081:8081"
     healthcheck:
@@ -113,6 +115,7 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8082
+      RUST_LOG: ${RUST_LOG_DEVICE:-info}
     ports:
       - "8082:8082"
     healthcheck:
@@ -131,6 +134,7 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8081
+      RUST_LOG: ${RUST_LOG_EDGE:-info}
     ports:
       - "8084:8081"
     healthcheck:
