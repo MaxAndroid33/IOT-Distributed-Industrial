@@ -16,6 +16,10 @@ The telemetry migration (`202611270002_edge_telemetry`) is reversible. It adds
 and device/sensor/sequence deduplication, range indexes, and a composite latest-state
 primary key. It does not use TimescaleDB or table partitioning.
 
+Migration `202611270004_edge_sync_foundation` adds explicit ACK, retry, poison,
+version, and conflict columns to Edge inbox/outbox records. It is reversible and does
+not claim exactly-once delivery; inbox/outbox deduplication remains at-least-once.
+
 Validate the forward migration against a disposable database, then revert only
 that migration against the disposable database:
 

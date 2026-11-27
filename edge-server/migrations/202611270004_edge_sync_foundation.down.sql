@@ -1,0 +1,52 @@
+DROP INDEX IF EXISTS edge_inbox_poison_idx;
+DROP INDEX IF EXISTS edge_inbox_retry_idx;
+ALTER TABLE edge_inbox
+    DROP CONSTRAINT IF EXISTS edge_inbox_conflict_state,
+    DROP CONSTRAINT IF EXISTS edge_inbox_versions,
+    DROP CONSTRAINT IF EXISTS edge_inbox_retry_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_inbox_poison_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_inbox_ack_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_inbox_ack_state,
+    DROP CONSTRAINT IF EXISTS edge_inbox_delivery_attempts,
+    DROP COLUMN IF EXISTS conflict_reason,
+    DROP COLUMN IF EXISTS conflict_state,
+    DROP COLUMN IF EXISTS source_version,
+    DROP COLUMN IF EXISTS aggregate_version,
+    DROP COLUMN IF EXISTS poison_at,
+    DROP COLUMN IF EXISTS poison_reason,
+    DROP COLUMN IF EXISTS poison_state,
+    DROP COLUMN IF EXISTS max_delivery_attempts,
+    DROP COLUMN IF EXISTS next_retry_at,
+    DROP COLUMN IF EXISTS last_attempt_at,
+    DROP COLUMN IF EXISTS first_attempt_at,
+    DROP COLUMN IF EXISTS acked_by,
+    DROP COLUMN IF EXISTS acked_at,
+    DROP COLUMN IF EXISTS ack_state,
+    DROP COLUMN IF EXISTS delivery_attempt_count;
+
+DROP INDEX IF EXISTS edge_outbox_poison_idx;
+DROP INDEX IF EXISTS edge_outbox_retry_idx;
+ALTER TABLE edge_outbox
+    DROP CONSTRAINT IF EXISTS edge_outbox_conflict_state,
+    DROP CONSTRAINT IF EXISTS edge_outbox_versions,
+    DROP CONSTRAINT IF EXISTS edge_outbox_retry_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_outbox_poison_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_outbox_ack_lifecycle,
+    DROP CONSTRAINT IF EXISTS edge_outbox_delivery_attempts,
+    DROP CONSTRAINT IF EXISTS edge_outbox_ack_state,
+    DROP CONSTRAINT IF EXISTS edge_outbox_tenant_event_unique,
+    DROP COLUMN IF EXISTS conflict_reason,
+    DROP COLUMN IF EXISTS conflict_state,
+    DROP COLUMN IF EXISTS source_version,
+    DROP COLUMN IF EXISTS aggregate_version,
+    DROP COLUMN IF EXISTS poison_at,
+    DROP COLUMN IF EXISTS poison_reason,
+    DROP COLUMN IF EXISTS poison_state,
+    DROP COLUMN IF EXISTS max_delivery_attempts,
+    DROP COLUMN IF EXISTS next_retry_at,
+    DROP COLUMN IF EXISTS last_attempt_at,
+    DROP COLUMN IF EXISTS first_attempt_at,
+    DROP COLUMN IF EXISTS acked_by,
+    DROP COLUMN IF EXISTS acked_at,
+    DROP COLUMN IF EXISTS ack_state,
+    DROP COLUMN IF EXISTS event_id;

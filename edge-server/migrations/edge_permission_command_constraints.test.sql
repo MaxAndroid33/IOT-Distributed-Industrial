@@ -68,3 +68,44 @@ BEGIN
     END;
 END;
 $$;
+
+INSERT INTO edge_outbox (
+    id, tenant_id, event_id, dedup_key, event_type, aggregate_type, aggregate_id,
+    payload, attempt_count, ack_state, aggregate_version, source_version
+) VALUES (
+    'eeeeeee1-eeee-eeee-eeee-eeeeeeeeeeee',
+    '11111111-1111-1111-1111-111111111111',
+    '99999992-9999-9999-9999-999999999999', 'telemetry-1',
+    'telemetry.sample.recorded', 'device', '44444444-4444-4444-4444-444444444444',
+    '{}'::JSONB, 1, 'delivered', 1, 1
+);
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO edge_outbox (
+            id, tenant_id, event_id, dedup_key, event_type, aggregate_type, aggregate_id, payload
+        ) VALUES (
+            'eeeeeee2-eeee-eeee-eeee-eeeeeeeeeeee',
+            '11111111-1111-1111-1111-111111111111',
+            '99999992-9999-9999-9999-999999999999', 'telemetry-duplicate',
+            'telemetry.sample.recorded', 'device', '44444444-4444-4444-4444-444444444444', '{}'::JSONB
+        );
+        RAISE EXCEPTION 'duplicate Edge event_id was not enforced';
+    EXCEPTION
+        WHEN unique_violation THEN NULL;
+    END;
+END;
+$$;
+
+INSERT INTO edge_inbox (
+    id, tenant_id, event_id, source_role, source_id, event_type, payload,
+    delivery_attempt_count, ack_state, poison_state, poison_at,
+    aggregate_version, source_version
+) VALUES (
+    '88888882-8888-8888-8888-888888888888',
+    '11111111-1111-1111-1111-111111111111',
+    '77777772-7777-7777-7777-777777777777', 'device', 'device-test',
+    'physical.feedback.recorded', '{}'::JSONB, 8, 'poison', TRUE,
+    '2026-11-27 00:05:00+00', 1, 1
+);

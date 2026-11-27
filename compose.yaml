@@ -33,6 +33,34 @@ services:
       timeout: 5s
       retries: 20
 
+  toxiproxy:
+    profiles: ["reliability"]
+    image: ghcr.io/shopify/toxiproxy:2.12.6
+    restart: unless-stopped
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    ports:
+      - "8474:8474"
+      - "8083:8083"
+      - "18080:18080"
+      - "18081:18081"
+      - "14222:14222"
+    volumes:
+      - ./infrastructure/toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    depends_on:
+      nats:
+        condition: service_healthy
+      central:
+        condition: service_started
+      edge:
+        condition: service_started
+      edge-b:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8474/version"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   central:
     build:
       context: .
@@ -93,6 +121,75 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+
+  edge-b:
+    profiles: ["reliability"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Edge.Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      BIND_ADDRESS: 0.0.0.0:8081
+    ports:
+      - "8084:8081"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:8081/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    profiles: ["observability"]
+    image: grafana/loki:3.5.7
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./infrastructure/observability/loki.yml:/etc/loki/loki.yml:ro
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:12.2.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:0.137.0
+    command: ["--config=/etc/otel/config.yml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    volumes:
+      - ./infrastructure/observability/otel-collector.yml:/etc/otel/config.yml:ro
+    depends_on:
+      - prometheus
+      - loki
 
 volumes:
   postgres-data:

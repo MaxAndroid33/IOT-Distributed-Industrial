@@ -80,3 +80,44 @@ BEGIN
     END;
 END;
 $$;
+
+INSERT INTO device_outbox (
+    id, tenant_id, event_id, dedup_key, event_type, aggregate_type, aggregate_id,
+    payload, attempt_count, ack_state, aggregate_version, source_version
+) VALUES (
+    'fffffff1-ffff-ffff-ffff-ffffffffffff',
+    '11111111-1111-1111-1111-111111111111',
+    '99999991-9999-9999-9999-999999999999', 'physical-state-1',
+    'device.state.updated', 'device', '44444444-4444-4444-4444-444444444444',
+    '{}'::JSONB, 1, 'delivered', 1, 1
+);
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO device_outbox (
+            id, tenant_id, event_id, dedup_key, event_type, aggregate_type, aggregate_id, payload
+        ) VALUES (
+            'fffffff2-ffff-ffff-ffff-ffffffffffff',
+            '11111111-1111-1111-1111-111111111111',
+            '99999991-9999-9999-9999-999999999999', 'physical-state-duplicate',
+            'device.state.updated', 'device', '44444444-4444-4444-4444-444444444444', '{}'::JSONB
+        );
+        RAISE EXCEPTION 'duplicate Device event_id was not enforced';
+    EXCEPTION
+        WHEN unique_violation THEN NULL;
+    END;
+END;
+$$;
+
+INSERT INTO device_inbox (
+    id, tenant_id, event_id, source_role, source_id, event_type, payload,
+    delivery_attempt_count, ack_state, poison_state, poison_at,
+    aggregate_version, source_version
+) VALUES (
+    '88888881-8888-8888-8888-888888888888',
+    '11111111-1111-1111-1111-111111111111',
+    '77777771-7777-7777-7777-777777777777', 'edge', 'edge-test',
+    'command.issued', '{}'::JSONB, 8, 'poison', TRUE,
+    '2026-11-27 00:05:00+00', 1, 1
+);

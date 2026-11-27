@@ -1,0 +1,8 @@
+[
+  {
+    "name": "edge-b",
+    "listen": "0.0.0.0:8083",
+    "upstream": "edge-b:8081",
+    "enabled": true
+  }
+]

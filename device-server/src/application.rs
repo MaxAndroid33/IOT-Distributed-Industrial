@@ -1,9 +1,78 @@
+use std::collections::HashMap;
+
 use shared_types::{
-    ActuatorCommand, AuthorizationScope, CommandResult, CommandState, HealthResponse, ReadyResponse,
+    ActuatorCommand, AuthorizationScope, CommandResult, CommandState, HealthResponse,
+    ReadyResponse, ReconnectState, RetryPolicy, SyncEnvelope,
 };
 use uuid::Uuid;
 
-use crate::domain::RoleIdentity;
+use crate::domain::{DeviceDurableOutboxRecord, RoleIdentity};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncEnqueueDecision {
+    Enqueued,
+    Duplicate,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceDurableOutbox {
+    policy: RetryPolicy,
+    records: HashMap<(Uuid, String), DeviceDurableOutboxRecord>,
+}
+
+impl DeviceDurableOutbox {
+    pub fn new(policy: RetryPolicy) -> Self {
+        Self {
+            policy,
+            records: HashMap::new(),
+        }
+    }
+
+    pub fn enqueue(&mut self, envelope: SyncEnvelope, now: i64) -> SyncEnqueueDecision {
+        let key = (envelope.tenant_id, envelope.idempotency_key.clone());
+        if self.records.contains_key(&key) {
+            return SyncEnqueueDecision::Duplicate;
+        }
+        self.records
+            .insert(key, DeviceDurableOutboxRecord::new(envelope, now));
+        SyncEnqueueDecision::Enqueued
+    }
+
+    pub fn fail(&mut self, tenant_id: Uuid, dedup_key: &str, now: i64, error: &str) {
+        if let Some(record) = self.records.get_mut(&(tenant_id, dedup_key.to_string())) {
+            record.retry_failed(self.policy, now, error.to_string());
+        }
+    }
+
+    pub fn ack(&mut self, tenant_id: Uuid, dedup_key: &str) {
+        if let Some(record) = self.records.get_mut(&(tenant_id, dedup_key.to_string())) {
+            record.state = ReconnectState::Acked;
+            record.last_error = None;
+        }
+    }
+
+    pub fn replay(&mut self, tenant_id: Uuid, dedup_key: &str) {
+        if let Some(record) = self.records.get_mut(&(tenant_id, dedup_key.to_string())) {
+            record.state = ReconnectState::Replay;
+        }
+    }
+
+    pub fn due(&self, now: i64) -> Vec<SyncEnvelope> {
+        self.records
+            .values()
+            .filter(|record| {
+                record.state == ReconnectState::Pending && record.next_attempt_at <= now
+            })
+            .map(|record| record.envelope.clone())
+            .collect()
+    }
+
+    pub fn state(&self, tenant_id: Uuid, dedup_key: &str) -> Option<ReconnectState> {
+        self.records
+            .get(&(tenant_id, dedup_key.to_string()))
+            .map(|record| record.state)
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct StatusService {
@@ -192,6 +261,79 @@ mod tests {
         assert_eq!(
             policy.evaluate(&command, Uuid::from_u128(99), &granted, 100),
             CommandApiDecision::Forbidden
+        );
+    }
+
+    fn sync_envelope() -> SyncEnvelope {
+        SyncEnvelope {
+            event_id: Uuid::from_u128(100),
+            idempotency_key: "device-1:event-100".to_string(),
+            source_role: shared_types::ServerRole::Device,
+            source_id: "device-1".to_string(),
+            tenant_id: Uuid::from_u128(1),
+            aggregate_type: "actuator_state".to_string(),
+            aggregate_id: Uuid::from_u128(4),
+            sequence: 3,
+            occurred_at: 1_700_000_000,
+            payload: serde_json::json!({"confirmed": true}),
+        }
+    }
+
+    #[test]
+    fn device_outbox_deduplicates_by_tenant_and_idempotency_key() {
+        let mut outbox = DeviceDurableOutbox::new(RetryPolicy::bounded());
+        let envelope = sync_envelope();
+
+        assert_eq!(
+            outbox.enqueue(envelope.clone(), 100),
+            SyncEnqueueDecision::Enqueued
+        );
+        assert_eq!(
+            outbox.enqueue(envelope, 101),
+            SyncEnqueueDecision::Duplicate
+        );
+    }
+
+    #[test]
+    fn device_outbox_retry_bounds_and_ack_are_explicit() {
+        let mut outbox = DeviceDurableOutbox::new(RetryPolicy {
+            max_attempts: 2,
+            base_backoff_ms: 10,
+            max_backoff_ms: 20,
+        });
+        let envelope = sync_envelope();
+        let tenant_id = envelope.tenant_id;
+
+        outbox.enqueue(envelope, 100);
+        outbox.fail(tenant_id, "device-1:event-100", 100, "offline");
+        assert_eq!(
+            outbox.state(tenant_id, "device-1:event-100"),
+            Some(ReconnectState::Pending)
+        );
+        outbox.fail(tenant_id, "device-1:event-100", 120, "offline");
+        assert_eq!(
+            outbox.state(tenant_id, "device-1:event-100"),
+            Some(ReconnectState::Poison)
+        );
+
+        outbox.ack(tenant_id, "device-1:event-100");
+        assert_eq!(
+            outbox.state(tenant_id, "device-1:event-100"),
+            Some(ReconnectState::Acked)
+        );
+    }
+
+    #[test]
+    fn device_outbox_replay_is_a_distinct_state() {
+        let mut outbox = DeviceDurableOutbox::new(RetryPolicy::bounded());
+        let envelope = sync_envelope();
+        let tenant_id = envelope.tenant_id;
+
+        outbox.enqueue(envelope, 100);
+        outbox.replay(tenant_id, "device-1:event-100");
+        assert_eq!(
+            outbox.state(tenant_id, "device-1:event-100"),
+            Some(ReconnectState::Replay)
         );
     }
 }

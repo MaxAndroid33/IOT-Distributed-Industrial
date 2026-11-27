@@ -61,3 +61,30 @@ test("renders separated actuator and command states", async ({ page }) => {
   await expect(page.getByText("Simulated state only")).toBeVisible();
   await expect(page.locator("main button")).toHaveCount(0);
 });
+
+test("renders offline autonomy and sync backlog states", async ({ page }) => {
+  await page.goto("/offline");
+
+  await expect(page.getByRole("heading", { name: "Offline autonomy" })).toBeVisible();
+  await expect(page.getByText("Local autonomy active")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sync backlog" })).toBeVisible();
+  await expect(page.getByText("Retry", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Poison", { exact: true })).toBeVisible();
+  await expect(page.getByText("Conflict", { exact: true })).toBeVisible();
+  await expect(page.getByText("Simulated data")).toBeVisible();
+
+  await page.getByRole("button", { name: "Reconnect and reconcile" }).click();
+  await expect(page.getByText("Reconnect reconciliation")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reconciling" })).toBeDisabled();
+});
+
+test("renders the sites topology and explicit unavailable state", async ({ page }) => {
+  await page.goto("/sites");
+
+  await expect(page.getByRole("heading", { name: "Sites" })).toBeVisible();
+  await expect(page.getByText("Central", { exact: true })).toBeVisible();
+  await expect(page.getByText("Edge A", { exact: true })).toBeVisible();
+  await expect(page.getByText("Edge B", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByText("Simulated data")).toBeVisible();
+});

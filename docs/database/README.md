@@ -86,6 +86,21 @@ The assertions cover expired grant rejection and duplicate active permission, Ed
 
 These down migrations remove role-owned tables but do not drop the shared database or server volume.
 
+## EPIC 7-8 sync and multi-edge foundations
+
+- Device migration `202611270003_device_sync_foundation` extends Device outbox/inbox with unique tenant-scoped `event_id` values, ACK state, delivery attempt and retry metadata, poison state/timestamps, aggregate/source versions, and conflict state. Existing `202611270003_device_sync_state` remains the separate sync-state/ACK compatibility migration.
+- Edge migration `202611270004_edge_sync_foundation` adds the same replay, retry, poison, ACK, version, and conflict fields to Edge outbox/inbox. Existing `202611270004_edge_sync_state` remains the separate sync-state compatibility migration.
+- Central migration `202611270003_central_multi_edge_registry` extends the site and Edge registries with lifecycle/status and registry versions, adds tenant-scoped site-to-Edge membership, and adds versioned cross-Edge routes with endpoint metadata, priority, health/status, source event IDs, and conflict state.
+- All new event IDs and route/source event IDs are unique within tenant scope. Down migrations reverse only the role-owned migration tables and columns; they do not drop PostgreSQL databases or volumes.
+
+Validate the complete forward and reverse migration set against disposable databases:
+
+```powershell
+pwsh -NoProfile -File infrastructure/validate-migrations.ps1
+```
+
+Constraint suites cover duplicate active commands and permissions plus EPIC 7-8 duplicate event IDs, tenant-scoped route uniqueness, and poison/retry lifecycle state.
+
 ## Rollback and restore
 
 - Forward migrations are additive and use `RESTRICT` foreign keys for tenant ownership records.

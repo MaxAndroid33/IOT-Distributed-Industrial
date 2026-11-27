@@ -274,3 +274,59 @@ button, code { font: inherit; }
   .actuator-card-content { padding-inline: 16px; }
   .actuators-topbar { align-items: flex-start; }
 }
+
+.offline-alert, .sites-alert { margin-bottom: 12px; }
+.offline-summary, .sites-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.offline-stat, .sites-stat { min-height: 112px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.offline-stat [data-slot="card-content"], .sites-stat [data-slot="card-content"] { display: flex; height: 100%; flex-direction: column; justify-content: space-between; padding: 18px 20px; }
+.offline-stat span, .sites-stat span { color: var(--muted); font-size: 12px; }
+.offline-stat strong, .sites-stat strong { margin: 8px 0 4px; font-size: 20px; }
+.offline-stat small, .sites-stat small { color: var(--muted); }
+.offline-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.6fr); gap: 12px; margin-top: 12px; }
+.autonomy-card, .reconcile-card, .backlog-card, .sites-card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.offline-card-header, .sites-card-header { flex-direction: row; align-items: flex-start; justify-content: space-between; padding: 20px 20px 14px; }
+.offline-card-header [data-slot="card-title"], .sites-card-header [data-slot="card-title"] { margin-top: 4px; font-size: 18px; }
+.offline-card-content, .sites-card-content { padding: 0 20px 20px; }
+.offline-state-badge, .sites-state-badge { color: var(--cyan); border-color: rgba(104, 212, 216, 0.25); }
+.autonomy-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.autonomy-list div { display: flex; min-height: 74px; flex-direction: column; justify-content: center; gap: 7px; border-top: 1px solid var(--border); }
+.autonomy-list div:nth-child(odd) { padding-right: 16px; }
+.autonomy-list div:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--border); }
+.autonomy-list span { color: var(--muted); font-size: 12px; }
+.autonomy-list strong { font-size: 14px; }
+.reconcile-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 14px; }
+.reconcile-progress span { height: 5px; border-radius: 999px; background: var(--border); }
+.reconcile-progress span.active { background: var(--cyan); }
+.reconcile-card p { min-height: 40px; margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+.backlog-card, .sites-card { margin-top: 12px; }
+.backlog-card table, .sites-card table { min-width: 760px; }
+.backlog-card [data-slot="table-head"], .sites-card [data-slot="table-head"] { background: #0b1016; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.backlog-card [data-slot="table-row"], .sites-card [data-slot="table-row"] { border-color: var(--border); }
+.backlog-card [data-slot="table-cell"], .sites-card [data-slot="table-cell"] { border: 0; font-size: 13px; }
+.backlog-card code, .sites-card code { color: var(--cyan); font-family: var(--font-geist-mono), monospace; }
+.backlog-retry { color: var(--amber); border-color: rgba(229, 185, 109, 0.24); }
+.backlog-poison { color: var(--red); border-color: rgba(235, 124, 128, 0.24); }
+.backlog-conflict { color: var(--cyan); border-color: rgba(104, 212, 216, 0.24); }
+.offline-disclaimer, .sites-disclaimer { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: right; }
+.site-name { font-size: 13px; }
+.route-healthy { color: var(--green); border-color: rgba(112, 213, 168, 0.24); }
+.route-healthy .status-dot { background: var(--green); }
+.route-degraded { color: var(--amber); border-color: rgba(229, 185, 109, 0.24); }
+.route-degraded .status-dot { background: var(--amber); }
+.route-unavailable { color: var(--red); border-color: rgba(235, 124, 128, 0.24); }
+.route-unavailable .status-dot { background: var(--red); }
+.route-detail { display: block; margin-top: 6px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .offline-summary, .sites-summary { grid-template-columns: 1fr 1fr; }
+  .offline-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .offline-summary, .sites-summary { grid-template-columns: 1fr; }
+  .offline-card-header, .sites-card-header { padding-inline: 16px; }
+  .offline-card-content, .sites-card-content { overflow-x: auto; padding-inline: 16px; }
+  .autonomy-list { grid-template-columns: 1fr; }
+  .autonomy-list div:nth-child(even) { padding-left: 0; border-left: 0; }
+  .offline-disclaimer, .sites-disclaimer { text-align: left; }
+}

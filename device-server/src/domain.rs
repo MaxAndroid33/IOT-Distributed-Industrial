@@ -1,4 +1,6 @@
-use shared_types::{AuthorizationGrant, AuthorizationScope, ServerRole};
+use shared_types::{
+    AuthorizationGrant, AuthorizationScope, ReconnectState, RetryPolicy, ServerRole, SyncEnvelope,
+};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +63,38 @@ impl RoleIdentity {
 
     pub const fn role(self) -> ServerRole {
         self.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceDurableOutboxRecord {
+    pub envelope: SyncEnvelope,
+    pub state: ReconnectState,
+    pub attempt_count: u32,
+    pub next_attempt_at: i64,
+    pub last_error: Option<String>,
+}
+
+impl DeviceDurableOutboxRecord {
+    pub fn new(envelope: SyncEnvelope, now: i64) -> Self {
+        Self {
+            envelope,
+            state: ReconnectState::Pending,
+            attempt_count: 0,
+            next_attempt_at: now,
+            last_error: None,
+        }
+    }
+
+    pub fn retry_failed(&mut self, policy: RetryPolicy, now: i64, error: String) {
+        self.attempt_count = self.attempt_count.saturating_add(1);
+        self.last_error = Some(error);
+        if policy.can_retry(self.attempt_count) {
+            self.next_attempt_at = now.saturating_add(policy.backoff_ms(self.attempt_count) as i64);
+            self.state = ReconnectState::Pending;
+        } else {
+            self.state = ReconnectState::Poison;
+        }
     }
 }
 

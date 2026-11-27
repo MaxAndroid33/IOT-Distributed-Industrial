@@ -113,6 +113,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - run: docker compose --profile reliability --profile observability config --quiet
+      - run: docker run --rm -v "$PWD:/work" -w /work grafana/k6:1.0.0 inspect infrastructure/k6/telemetry-throughput.js
+      - run: docker run --rm -v "$PWD:/work" -w /work grafana/k6:1.0.0 inspect infrastructure/k6/dashboard-100-users.js
       - run: docker compose build
       - run: docker compose up --detach --wait postgres nats central edge device
       - run: |
