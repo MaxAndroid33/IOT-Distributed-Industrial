@@ -24,13 +24,16 @@ test("renders a 3 / 3 healthy dashboard", async ({ page }) => {
   await expect(page.locator(".status-ready")).toHaveCount(3);
 });
 
-test("renders the simulated telemetry route", async ({ page }) => {
+test("renders live telemetry from the Edge API", async ({ page }) => {
+  await page.route("http://127.0.0.1:8081/telemetry?*", (route) => route.fulfill({
+    json: [{ tenant_id: "11111111-1111-1111-1111-111111111111", edge_id: "22222222-2222-2222-2222-222222222222", device_id: "44444444-4444-4444-4444-444444444444", sensor_id: "55555555-5555-5555-5555-555555555555", event_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", sequence: 1, sampled_at_ms: 1795802735364, value: 20.7, unit: "C", quality: "good", schema_version: 1 }],
+  }));
   await page.goto("/telemetry");
 
   await expect(page.getByRole("heading", { name: "Telemetry" })).toBeVisible();
-  await expect(page.getByText("Simulated data")).toBeVisible();
+  await expect(page.getByText("Live device data")).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByText("Line A pressure")).toBeVisible();
+  await expect(page.getByText("55555555-5555-5555-5555-555555555555").first()).toBeVisible();
   await expect(page.getByRole("tab", { name: "1 hour" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "24 hours" }).click();
   await expect(page.getByText("Historical series not connected")).toBeVisible();

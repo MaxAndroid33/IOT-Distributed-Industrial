@@ -222,6 +222,13 @@ impl TelemetryBatcher {
         Some(batch)
     }
 
+    pub fn requeue_batch(&mut self, batch: Vec<TelemetryEnvelope>) {
+        let mut retry = batch;
+        retry.extend(std::mem::take(&mut self.pending));
+        retry.truncate(self.batch_capacity);
+        self.pending = retry;
+    }
+
     pub fn should_flush(&self) -> bool {
         self.pending.len() >= self.batch_capacity
     }
@@ -229,6 +236,117 @@ impl TelemetryBatcher {
     pub fn metrics(&self) -> Arc<TelemetryIngestionMetrics> {
         Arc::clone(&self.metrics)
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersistedTelemetryBatch {
+    pub inserted: u64,
+    pub duplicate: u64,
+}
+
+pub async fn persist_telemetry_batch(
+    pool: &sqlx::PgPool,
+    tenant_id: Uuid,
+    edge_id: Uuid,
+    batch: &[TelemetryEnvelope],
+) -> Result<PersistedTelemetryBatch, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    let mut inserted = 0_u64;
+
+    for envelope in batch {
+        if envelope.sequence > i64::MAX as u64 {
+            continue;
+        }
+
+        let sampled_at_ms = envelope.payload.sample_time;
+        let result = sqlx::query(
+            r#"
+            INSERT INTO edge_telemetry_samples (
+                tenant_id, edge_id, device_id, sensor_id, event_id, sequence,
+                sampled_at, ingested_at, value, unit, quality, schema_version
+            )
+            VALUES ($1, $2, $3, $4, $5, $6,
+                    to_timestamp($7::double precision / 1000.0), NOW(), $8, $9, $10, $11)
+            ON CONFLICT DO NOTHING
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(edge_id)
+        .bind(envelope.payload.device_id)
+        .bind(envelope.payload.sensor_id)
+        .bind(envelope.event_id)
+        .bind(envelope.sequence as i64)
+        .bind(sampled_at_ms)
+        .bind(envelope.payload.value)
+        .bind(&envelope.payload.unit)
+        .bind(format!("{:?}", envelope.payload.quality).to_lowercase())
+        .bind(envelope.payload.schema_version as i32)
+        .execute(&mut *transaction)
+        .await?;
+
+        if result.rows_affected() == 0 {
+            continue;
+        }
+        inserted += 1;
+
+        sqlx::query(
+            r#"
+            INSERT INTO edge_latest_sensor_state (
+                tenant_id, edge_id, device_id, sensor_id, event_id, sequence,
+                sampled_at, ingested_at, value, unit, quality, schema_version
+            )
+            VALUES ($1, $2, $3, $4, $5, $6,
+                    to_timestamp($7::double precision / 1000.0), NOW(), $8, $9, $10, $11)
+            ON CONFLICT (tenant_id, edge_id, device_id, sensor_id)
+            DO UPDATE SET
+                event_id = EXCLUDED.event_id,
+                sequence = EXCLUDED.sequence,
+                sampled_at = EXCLUDED.sampled_at,
+                ingested_at = EXCLUDED.ingested_at,
+                value = EXCLUDED.value,
+                unit = EXCLUDED.unit,
+                quality = EXCLUDED.quality,
+                schema_version = EXCLUDED.schema_version
+            WHERE EXCLUDED.sequence >= edge_latest_sensor_state.sequence
+               OR (EXCLUDED.sequence = edge_latest_sensor_state.sequence
+                   AND EXCLUDED.sampled_at >= edge_latest_sensor_state.sampled_at)
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(edge_id)
+        .bind(envelope.payload.device_id)
+        .bind(envelope.payload.sensor_id)
+        .bind(envelope.event_id)
+        .bind(envelope.sequence as i64)
+        .bind(sampled_at_ms)
+        .bind(envelope.payload.value)
+        .bind(&envelope.payload.unit)
+        .bind(format!("{:?}", envelope.payload.quality).to_lowercase())
+        .bind(envelope.payload.schema_version as i32)
+        .execute(&mut *transaction)
+        .await?;
+    }
+
+    transaction.commit().await?;
+    Ok(PersistedTelemetryBatch {
+        inserted,
+        duplicate: batch.len().saturating_sub(inserted as usize) as u64,
+    })
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
+pub struct TelemetryRangeRow {
+    pub tenant_id: Uuid,
+    pub edge_id: Uuid,
+    pub device_id: Uuid,
+    pub sensor_id: Uuid,
+    pub event_id: Uuid,
+    pub sequence: i64,
+    pub sampled_at_ms: i64,
+    pub value: f64,
+    pub unit: String,
+    pub quality: String,
+    pub schema_version: i32,
 }
 
 pub struct TelemetryConsumer {
@@ -287,6 +405,73 @@ impl TelemetryConsumer {
         Ok(Self { worker, metrics })
     }
 
+    pub fn start_persistent(
+        client: async_nats::Client,
+        pool: sqlx::PgPool,
+        tenant_id: Uuid,
+        edge_id: Uuid,
+        subject: impl Into<String>,
+        batch_capacity: usize,
+        dedup_capacity: usize,
+    ) -> Result<Self, &'static str> {
+        let metrics = Arc::new(TelemetryIngestionMetrics::default());
+        let mut batcher =
+            TelemetryBatcher::new(batch_capacity, dedup_capacity, Arc::clone(&metrics))?;
+        let subject = subject.into();
+
+        let worker = tokio::spawn(async move {
+            let mut subscription = match client.subscribe(subject).await {
+                Ok(subscription) => subscription,
+                Err(error) => {
+                    tracing::error!(error = %error, "telemetry subscription failed");
+                    return;
+                }
+            };
+
+            let mut flush_interval = tokio::time::interval(std::time::Duration::from_millis(100));
+            loop {
+                tokio::select! {
+                    message = subscription.next() => {
+                        let Some(message) = message else { break; };
+                        match serde_json::from_slice::<TelemetryEnvelope>(&message.payload) {
+                            Ok(envelope) => {
+                                let _ = batcher.accept(envelope);
+                                if batcher.should_flush() {
+                                    if let Some(batch) = batcher.take_batch() {
+                                        match persist_telemetry_batch(&pool, tenant_id, edge_id, &batch).await {
+                                            Ok(result) => tracing::debug!(inserted = result.inserted, duplicate = result.duplicate, "persisted telemetry batch"),
+                                            Err(error) => {
+                                                tracing::error!(error = %error, "telemetry batch persistence failed; requeueing batch");
+                                                batcher.requeue_batch(batch);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Err(error) => {
+                                batcher.metrics().rejected();
+                                tracing::warn!(error = %error, "poison telemetry envelope rejected");
+                            }
+                        }
+                    }
+                    _ = flush_interval.tick() => {
+                        if let Some(batch) = batcher.take_batch() {
+                            match persist_telemetry_batch(&pool, tenant_id, edge_id, &batch).await {
+                                Ok(result) => tracing::debug!(inserted = result.inserted, duplicate = result.duplicate, "persisted telemetry batch"),
+                                Err(error) => {
+                                    tracing::error!(error = %error, "telemetry batch persistence failed; requeueing batch");
+                                    batcher.requeue_batch(batch);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        Ok(Self { worker, metrics })
+    }
+
     pub fn stop(&self) {
         self.worker.abort();
     }
@@ -297,6 +482,10 @@ impl TelemetryConsumer {
 
     pub fn metrics(&self) -> TelemetryIngestionSnapshot {
         self.metrics.snapshot()
+    }
+
+    pub fn metrics_handle(&self) -> Arc<TelemetryIngestionMetrics> {
+        Arc::clone(&self.metrics)
     }
 }
 

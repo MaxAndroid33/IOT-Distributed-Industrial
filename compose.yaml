@@ -92,6 +92,8 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8081
+      DATABASE_URL: postgres://industrial:${POSTGRES_PASSWORD:-industrial-dev-only}@postgres:5432/industrial_iot
+      NATS_URL: nats://nats:4222
       RUST_LOG: ${RUST_LOG_EDGE:-info}
     ports:
       - "8081:8081"
@@ -115,6 +117,8 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8082
+      NATS_URL: nats://nats:4222
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
       RUST_LOG: ${RUST_LOG_DEVICE:-info}
     ports:
       - "8082:8082"
@@ -134,6 +138,8 @@ services:
     init: true
     environment:
       BIND_ADDRESS: 0.0.0.0:8081
+      DATABASE_URL: postgres://industrial:${POSTGRES_PASSWORD:-industrial-dev-only}@postgres:5432/industrial_iot
+      NATS_URL: nats://nats:4222
       RUST_LOG: ${RUST_LOG_EDGE:-info}
     ports:
       - "8084:8081"

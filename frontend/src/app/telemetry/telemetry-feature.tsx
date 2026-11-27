@@ -10,12 +10,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export type TelemetryView = "ready" | "loading" | "error" | "offline";
 
-const simulatedReadings = [
-  { sensor: "Line A pressure", device: "PRESS-101", value: "4.82 bar", trend: "Stable", time: "10:42:18" },
-  { sensor: "Bearing temperature", device: "MOTOR-204", value: "58.6 °C", trend: "+0.4 °C", time: "10:42:16" },
-  { sensor: "Flow rate", device: "FLOW-033", value: "126.4 L/min", trend: "-1.2 L/min", time: "10:42:12" },
-  { sensor: "Tank level", device: "LVL-007", value: "72.1 %", trend: "Stable", time: "10:42:09" },
-];
+interface TelemetryRow {
+  sensor_id: string;
+  device_id: string;
+  value: number;
+  unit: string;
+  quality: string;
+  sequence: number;
+  sampled_at_ms: number;
+}
 
 const ranges = ["1 hour", "6 hours", "24 hours", "7 days"];
 
@@ -23,6 +26,9 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
   const [browserOffline, setBrowserOffline] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [range, setRange] = useState("1 hour");
+  const [rows, setRows] = useState<TelemetryRow[]>([]);
+  const [liveLoading, setLiveLoading] = useState(view === "ready");
+  const [liveError, setLiveError] = useState(view === "error");
 
   useEffect(() => {
     const syncBrowserState = () => setBrowserOffline(!navigator.onLine);
@@ -34,6 +40,28 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
       window.removeEventListener("offline", syncBrowserState);
     };
   }, []);
+
+  useEffect(() => {
+    if (view !== "ready" || browserOffline) return;
+
+    const controller = new AbortController();
+    fetch("http://127.0.0.1:8081/telemetry?tenant_id=11111111-1111-1111-1111-111111111111&device_id=44444444-4444-4444-4444-444444444444&sensor_id=55555555-5555-5555-5555-555555555555&limit=100", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("Telemetry API returned an error");
+        return response.json() as Promise<TelemetryRow[]>;
+      })
+      .then((data) => setRows(data))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setLiveError(true);
+      })
+      .finally(() => setLiveLoading(false));
+
+    return () => controller.abort();
+  }, [browserOffline, view]);
 
   const effectiveOffline = browserOffline || view === "offline";
 
@@ -54,9 +82,9 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
         </div>
         <div className="sync-panel">
           <span className={`live-indicator ${effectiveOffline ? "offline" : ""}`} />
-          <span>{reconnecting ? "Reconnecting" : effectiveOffline ? "Browser offline" : "No data transport"}</span>
+          <span>{reconnecting ? "Reconnecting" : effectiveOffline ? "Browser offline" : liveError ? "API error" : liveLoading ? "Loading live data" : "Live Edge API"}</span>
           <Separator orientation="vertical" className="sync-divider" />
-          <Badge variant="outline" className="simulation-badge">Simulated data</Badge>
+          <Badge variant="outline" className="simulation-badge">Live device data</Badge>
         </div>
       </header>
 
@@ -67,7 +95,7 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
         </Alert>
       )}
 
-      {view === "error" && !effectiveOffline && (
+      {(view === "error" || liveError) && !effectiveOffline && (
         <Alert variant="destructive" className="telemetry-alert">
           <AlertTitle>Telemetry unavailable</AlertTitle>
           <AlertDescription>The telemetry endpoint could not be reached. Retry after the transport is configured.</AlertDescription>
@@ -82,9 +110,9 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
       )}
 
       <section className="telemetry-summary" aria-label="Telemetry summary">
-        <Card className="telemetry-stat"><CardContent><span>Latest reading</span><strong>{view === "loading" ? "—" : "10:42:18"}</strong><small>{view === "loading" ? "Loading preview" : "Simulated timestamp"}</small></CardContent></Card>
-        <Card className="telemetry-stat"><CardContent><span>Sensors in view</span><strong>{view === "loading" ? "—" : "4"}</strong><small>Local preview set</small></CardContent></Card>
-        <Card className="telemetry-stat"><CardContent><span>Transport</span><strong>Not configured</strong><small>API/NATS absent</small></CardContent></Card>
+        <Card className="telemetry-stat"><CardContent><span>Latest reading</span><strong>{view === "loading" || liveLoading ? "—" : rows[0] ? new Date(rows[0].sampled_at_ms).toLocaleTimeString() : "No data"}</strong><small>{view === "loading" || liveLoading ? "Loading preview" : rows[0] ? "Edge persisted sample" : "Waiting for sample"}</small></CardContent></Card>
+        <Card className="telemetry-stat"><CardContent><span>Sensors in view</span><strong>{liveLoading ? "—" : new Set(rows.map((row) => row.sensor_id)).size}</strong><small>Edge telemetry projection</small></CardContent></Card>
+        <Card className="telemetry-stat"><CardContent><span>Transport</span><strong>Edge API</strong><small>{liveError ? "Unavailable" : "Live NATS/SQLx pipeline"}</small></CardContent></Card>
       </section>
 
       <section className="telemetry-grid">
@@ -95,11 +123,11 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
               <CardTitle>Current readings</CardTitle>
             </div>
             <Badge variant="outline" className="telemetry-state-badge">
-              {effectiveOffline ? "Offline" : view === "loading" ? "Loading" : view === "error" ? "Error" : "Simulated"}
+              {effectiveOffline ? "Offline" : view === "loading" || liveLoading ? "Loading" : view === "error" || liveError ? "Error" : "Live"}
             </Badge>
           </CardHeader>
           <CardContent className="telemetry-card-content">
-            {view === "loading" ? (
+            {view === "loading" || liveLoading ? (
               <div className="telemetry-loading" role="status" aria-label="Loading telemetry">
                 {[1, 2, 3, 4].map((item) => <div className="skeleton-row" key={item} />)}
               </div>
@@ -109,8 +137,8 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
                   <TableRow><TableHead>Sensor</TableHead><TableHead>Device</TableHead><TableHead>Value</TableHead><TableHead>Trend</TableHead><TableHead>Updated</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
-                  {simulatedReadings.map((reading) => (
-                    <TableRow key={reading.sensor}><TableCell>{reading.sensor}</TableCell><TableCell><code>{reading.device}</code></TableCell><TableCell className="reading-value">{reading.value}</TableCell><TableCell>{reading.trend}</TableCell><TableCell>{reading.time}</TableCell></TableRow>
+                  {rows.map((reading) => (
+                    <TableRow key={`${reading.sensor_id}-${reading.sequence}`}><TableCell><code>{reading.sensor_id}</code></TableCell><TableCell><code>{reading.device_id}</code></TableCell><TableCell className="reading-value">{reading.value} {reading.unit}</TableCell><TableCell>{reading.quality}</TableCell><TableCell>{new Date(reading.sampled_at_ms).toLocaleTimeString()}</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>
@@ -139,7 +167,7 @@ export default function TelemetryFeature({ view = "ready" }: { view?: TelemetryV
         </Card>
       </section>
 
-      <p className="telemetry-disclaimer">All readings and timestamps are simulated. No NATS or API transport is active.</p>
+      <p className="telemetry-disclaimer">Readings come from the local Device-to-NATS-to-Edge-to-PostgreSQL prototype pipeline. No authentication or production credentials are configured.</p>
     </main>
   );
 }
