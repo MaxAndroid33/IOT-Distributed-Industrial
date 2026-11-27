@@ -35,3 +35,29 @@ test("renders the simulated telemetry route", async ({ page }) => {
   await page.getByRole("tab", { name: "24 hours" }).click();
   await expect(page.getByText("Historical series not connected")).toBeVisible();
 });
+
+test("validates and previews sign-in without authentication", async ({ page }) => {
+  await page.goto("/login");
+
+  await expect(page.getByRole("heading", { name: "Local access preview" })).toBeVisible();
+  await page.getByRole("button", { name: "Preview sign-in" }).click();
+  await expect(page.getByText("Enter an operator ID.")).toBeVisible();
+  await expect(page.getByText("Enter a passcode.")).toBeVisible();
+
+  await page.getByLabel("Operator ID").fill("operator-01");
+  await page.getByLabel("Passcode").fill("denied");
+  await page.getByRole("button", { name: "Preview sign-in" }).click();
+  await expect(page.getByText("Simulated access denied", { exact: true })).toBeVisible();
+});
+
+test("renders separated actuator and command states", async ({ page }) => {
+  await page.goto("/actuators");
+
+  await expect(page.getByRole("heading", { name: "Actuators" })).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Actual" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Desired" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Command status" })).toBeVisible();
+  await expect(page.getByText("Simulated state only")).toBeVisible();
+  await expect(page.locator("main button")).toHaveCount(0);
+});

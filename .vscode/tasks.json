@@ -82,6 +82,30 @@
 			],
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "rust epic foundation validation",
+			"type": "shell",
+			"command": "powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Set-Location 'E:\\Programming\\IOT-Distributed-Industrial'; cargo fmt --all -- --check; cargo test -p shared_types; cargo test -p central_server; cargo test -p edge_server; cargo test -p device_server"
+			],
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "rust epic workspace validation",
+			"type": "shell",
+			"command": "powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Set-Location 'E:\\Programming\\IOT-Distributed-Industrial'; cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace"
+			],
+			"problemMatcher": [],
+			"group": "test"
 		}
 	]
 }

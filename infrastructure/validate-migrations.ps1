@@ -20,9 +20,9 @@ for ($attempt = 1; $attempt -le 30; $attempt++) {
 }
 
 $roles = @(
-    @{ Name = "central"; Database = "iot_migration_validation_central"; Directory = "central-server/migrations" }
-    @{ Name = "edge"; Database = "iot_migration_validation_edge"; Directory = "edge-server/migrations" }
-    @{ Name = "device"; Database = "iot_migration_validation_device"; Directory = "device-server/migrations" }
+    @{ Name = "central"; Database = "iot_migration_validation_central"; Directory = "central-server/migrations"; Test = "central_authorization_constraints.test.sql" }
+    @{ Name = "edge"; Database = "iot_migration_validation_edge"; Directory = "edge-server/migrations"; Test = "edge_permission_command_constraints.test.sql" }
+    @{ Name = "device"; Database = "iot_migration_validation_device"; Directory = "device-server/migrations"; Test = "device_identity_command_constraints.test.sql" }
 )
 
 foreach ($role in $roles) {
@@ -36,6 +36,12 @@ foreach ($role in $roles) {
         if ($LASTEXITCODE -ne 0) {
             throw "$($role.Name) up migration failed: $($_.Name)"
         }
+    }
+
+    $testFile = Join-Path $role.Directory $role.Test
+    Get-Content -Raw $testFile | docker compose exec -T postgres psql -U industrial -d $database -v ON_ERROR_STOP=1
+    if ($LASTEXITCODE -ne 0) {
+        throw "$($role.Name) constraint test failed: $($role.Test)"
     }
 
     Get-ChildItem -Path $role.Directory -Filter "*.down.sql" | Sort-Object Name -Descending | ForEach-Object {

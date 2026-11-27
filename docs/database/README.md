@@ -70,6 +70,20 @@ sqlx migrate revert --source edge-server/migrations
 sqlx migrate revert --source device-server/migrations
 ```
 
+## EPIC 5-6 identity and command foundations
+
+- Central migration `202611270002_central_identity_authorization` owns users, roles, permissions, role and user assignments, short-lived sessions, and signed offline grants.
+- Edge migration `202611270003_edge_permission_command_authorization` adds versioned permission projections and command authorization/idempotency fields; Edge command projections and outbox remain projections and never execute hardware.
+- Device migration `202611270002_device_identity_command_authorization` adds cached offline grants, local sessions, command correlation/idempotency fields, and reconciled command results. Device commands, reservations, inbox, outbox, physical feedback, and partial active-command uniqueness remain Device-owned.
+
+Validation runs all role migrations and constraint assertions against disposable PostgreSQL databases:
+
+```powershell
+pwsh -NoProfile -File infrastructure/validate-migrations.ps1
+```
+
+The assertions cover expired grant rejection and duplicate active permission, Edge command, and Device command rejection. No migration introduces TimescaleDB or partitioning.
+
 These down migrations remove role-owned tables but do not drop the shared database or server volume.
 
 ## Rollback and restore
