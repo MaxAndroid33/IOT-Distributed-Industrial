@@ -1,3 +1,4 @@
+use actix_cors::Cors;
 use actix_web::{get, App, HttpResponse, HttpServer, Responder};
 
 #[get("/health")]
@@ -23,10 +24,17 @@ async fn main() -> std::io::Result<()> {
         .init();
 
     let address = std::env::var("BIND_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8082".to_string());
-    HttpServer::new(|| App::new().service(health).service(ready))
-        .bind(address)?
-        .run()
-        .await
+    HttpServer::new(|| {
+        let cors = Cors::default()
+            .allowed_origin("http://localhost:3000")
+            .allowed_origin("http://127.0.0.1:3000")
+            .allowed_methods(["GET"])
+            .max_age(3600);
+        App::new().wrap(cors).service(health).service(ready)
+    })
+    .bind(address)?
+    .run()
+    .await
 }
 
 #[cfg(test)]
